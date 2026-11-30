@@ -513,6 +513,7 @@ export type Database = {
       }
       company_user_groups: {
         Row: {
+          base_role: string
           created_at: string
           id: string
           menu_paths: string[]
@@ -521,6 +522,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          base_role?: string
           created_at?: string
           id?: string
           menu_paths?: string[]
@@ -529,6 +531,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          base_role?: string
           created_at?: string
           id?: string
           menu_paths?: string[]

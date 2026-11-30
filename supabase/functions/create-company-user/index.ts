@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     }
 
     const allowedRoles = ["master", "gerente", "vendedor", "caixa"];
-    const finalRole = role || "vendedor";
+    let finalRole = role || "vendedor";
     if (!allowedRoles.includes(finalRole)) {
       return new Response(JSON.stringify({ error: "Função inválida" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -66,10 +66,11 @@ Deno.serve(async (req) => {
     }
 
     if (group_id) {
-      const { data: group, error: groupError } = await adminClient.from("company_user_groups").select("id").eq("id", group_id).eq("owner_id", ownerId).maybeSingle();
+      const { data: group, error: groupError } = await adminClient.from("company_user_groups").select("id, base_role").eq("id", group_id).eq("owner_id", ownerId).maybeSingle();
       if (groupError || !group) {
         return new Response(JSON.stringify({ error: "Grupo inválido para esta empresa" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
+      finalRole = group.base_role;
     }
 
     // Create auth user

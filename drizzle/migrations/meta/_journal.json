@@ -50,6 +50,13 @@
       "when": 1796067513315,
       "tag": "0006_index_company_group_tenant_link",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796070421311,
+      "tag": "0007_unify_company_group_role",
+      "breakpoints": true
     }
   ]
 }
