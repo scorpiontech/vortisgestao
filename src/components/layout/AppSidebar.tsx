@@ -29,6 +29,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { logAudit } from "@/lib/auditLog";
 import { useUserRole } from "@/hooks/useUserRole";
+import { useMenuAccess } from "@/hooks/useMenuAccess";
 import {
   Sidebar,
   SidebarContent,
@@ -83,6 +84,7 @@ const allMenuItems: MenuItem[] = [
     { title: "Cobranças", url: "/cobrancas", icon: Receipt },
     { title: "Cobranças (Asaas)", url: "/configuracoes-asaas", icon: Wallet },
     { title: "Configurações Fiscais", url: "/configuracoes-fiscais", icon: FileText },
+    { title: "Grupos de Usuários", url: "/grupos-usuarios", icon: UsersRound },
     { title: "Logs de Leituras", url: "/logs-leituras", icon: ScanBarcode },
     { title: "Usuários", url: "/usuarios", icon: UsersRound },
   ]},
@@ -97,19 +99,18 @@ export function AppSidebar() {
   const { signOut } = useAuth();
   const isMobile = useIsMobile();
   const { isMaster, isGerente } = useUserRole();
+  const { canAccess } = useMenuAccess();
 
   const menuItems = allMenuItems
     .filter(item => {
-      if (item.masterOnly && !isMaster) return false;
       if (item.url === "/cobrancas-clientes" && !isMaster && !isGerente) return false;
-      return true;
+      return canAccess(item.url) || !!item.children?.some(child => canAccess(child.url));
     })
     .map(item => ({
       ...item,
       children: item.children?.filter(c => {
-        if (c.masterOnly && !isMaster) return false;
         if ((c.url === "/cobrancas-clientes" || c.url === "/configuracoes-asaas") && !isMaster && !isGerente) return false;
-        return true;
+        return canAccess(c.url);
       }),
     }));
 
@@ -173,7 +174,7 @@ export function AppSidebar() {
                         <CollapsibleContent>
                           <div className="ml-4 border-l border-sidebar-border pl-2 mt-1 space-y-0.5">
                             {/* Parent link - only for items that have a distinct page */}
-                            {item.url !== "/financeiro" && item.url !== "/configuracoes" && (
+                            {item.url !== "/financeiro" && item.url !== "/configuracoes" && canAccess(item.url) && (
                               <SidebarMenuButton
                                 asChild
                                 isActive={location.pathname === item.url}

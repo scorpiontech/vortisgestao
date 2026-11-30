@@ -45,6 +45,7 @@ import Cobrancas from "./pages/Cobrancas";
 import ContasPagar from "./pages/ContasPagar";
 import ContasReceber from "./pages/ContasReceber";
 import Usuarios from "./pages/Usuarios";
+import GruposUsuarios from "./pages/GruposUsuarios";
 import Auditoria from "./pages/Auditoria";
 import LogsLeituras from "./pages/LogsLeituras";
 import Etiquetas from "./pages/Etiquetas";
@@ -125,6 +126,7 @@ const App = () => {
               <Route path="/cobrancas-clientes" element={<CobrancasClientes />} />
               <Route path="/configuracoes-asaas" element={<ConfiguracoesAsaas />} />
               <Route path="/usuarios" element={<Usuarios />} />
+              <Route path="/grupos-usuarios" element={<GruposUsuarios />} />
               <Route path="/auditoria" element={<Auditoria />} />
               <Route path="/logs-leituras" element={<LogsLeituras />} />
               <Route path="/configuracoes-fiscais" element={<ConfiguracoesFiscais />} />

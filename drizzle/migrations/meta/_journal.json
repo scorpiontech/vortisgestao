@@ -36,6 +36,20 @@
       "when": 1796066872060,
       "tag": "0004_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796067396485,
+      "tag": "0005_company_user_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796067513315,
+      "tag": "0006_index_company_group_tenant_link",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserRole, type CompanyRole } from "@/hooks/useUserRole";
@@ -25,6 +27,7 @@ interface CompanyMember {
   email: string;
   active: boolean;
   created_at: string;
+  group_id: string | null;
 }
 
 export default function Usuarios() {
@@ -33,6 +36,17 @@ export default function Usuarios() {
   const [owner, setOwner] = useState<{ name: string; email: string } | null>(null);
   const isViewerOwner = !!user && (!effectiveUserId || effectiveUserId === user.id);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const groups = useQuery({
+    queryKey: ["company-groups", effectiveUserId], enabled: !!effectiveUserId && isMaster,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("company_user_groups").select("*").eq("owner_id", effectiveUserId ?? "").order("name");
+      if (error) throw error;
+      return data;
+    },
+  });
+  const [groupId, setGroupId] = useState("default");
+  const [updatingGroup, setUpdatingGroup] = useState<string | null>(null);
   const [members, setMembers] = useState<CompanyMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -79,6 +93,19 @@ export default function Usuarios() {
     fetchMembers();
   };
 
+  const changeGroup = async (member: CompanyMember, newGroupId: string) => {
+    if (updatingGroup || newGroupId === member.group_id) return;
+    setUpdatingGroup(member.id);
+    const { data, error } = await supabase.from("company_members").update({ group_id: newGroupId }).eq("id", member.id).select("id");
+    setUpdatingGroup(null);
+    if (error || !data?.length) {
+      toast({ title: "Não foi possível alterar o grupo", description: error?.message, variant: "destructive" }); return;
+    }
+    await logAudit({ action: "alterar_grupo_usuario", entity: "usuario", entityId: member.user_id, details: { nome: member.name, grupo_anterior: member.group_id, grupo: newGroupId } });
+    await Promise.all([fetchMembers(), queryClient.invalidateQueries({ queryKey: ["menu-access"] }), queryClient.invalidateQueries({ queryKey: ["group-member-counts"] })]);
+    toast({ title: "Grupo do usuário atualizado" });
+  };
+
   const handleCreate = async () => {
     if (!name || !email || !password) {
       toast({ title: "Preencha todos os campos", variant: "destructive" });
@@ -92,7 +119,7 @@ export default function Usuarios() {
     setSaving(true);
     try {
       const { data, error } = await supabase.functions.invoke("create-company-user", {
-        body: { email, password, name, role },
+        body: { email, password, name, role, group_id: groupId === "default" ? null : groupId },
       });
 
       if (error || data?.error) {
@@ -105,6 +132,9 @@ export default function Usuarios() {
       setEmail("");
       setPassword("");
       setRole("vendedor");
+      setGroupId("default");
+      queryClient.invalidateQueries({ queryKey: ["company-groups"] });
+      queryClient.invalidateQueries({ queryKey: ["group-member-counts"] });
       fetchMembers();
     } catch (err: any) {
       toast({ title: err.message, variant: "destructive" });
@@ -172,6 +202,8 @@ export default function Usuarios() {
           </p>
         </div>
 
+        <div className="flex flex-wrap gap-2">
+        <Button variant="outline" asChild><Link to="/grupos-usuarios"><Users className="h-4 w-4 mr-2" />Grupos de Usuários</Link></Button>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <Button>
@@ -210,32 +242,12 @@ export default function Usuarios() {
                 </Select>
               </div>
 
-              <div className="bg-muted p-3 rounded-lg text-sm space-y-2">
-                <p className="font-medium">Permissões por função:</p>
-                <div className="flex items-start gap-2">
-                  <Shield className="h-4 w-4 text-primary mt-0.5" />
-                  <div>
-                    <span className="font-medium">Master:</span> Acesso completo ao sistema
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Shield className="h-4 w-4 text-blue-500 mt-0.5" />
-                  <div>
-                    <span className="font-medium">Gerente:</span> Financeiro completo e gestão operacional
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <ShoppingCart className="h-4 w-4 text-orange-500 mt-0.5" />
-                  <div>
-                    <span className="font-medium">Vendedor:</span> PDV, Vendas, Clientes e Produtos
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Wallet className="h-4 w-4 text-green-500 mt-0.5" />
-                  <div>
-                    <span className="font-medium">Caixa:</span> Apenas PDV e fechamento de caixa
-                  </div>
-                </div>
+              <div className="space-y-2">
+                <Label>Grupo</Label>
+                <Select value={groupId} onValueChange={setGroupId} disabled={groups.isLoading || !!groups.error}>
+                  <SelectTrigger aria-label="Grupo do novo usuário"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="default">Padrão da função</SelectItem>{groups.data?.map(group => <SelectItem value={group.id} key={group.id}>{group.name}</SelectItem>)}</SelectContent>
+                </Select>
               </div>
 
               <Button onClick={handleCreate} disabled={saving} className="w-full">
@@ -244,7 +256,10 @@ export default function Usuarios() {
             </div>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
+
+      {groups.error && <p role="alert" className="text-destructive">Não foi possível carregar os grupos. <Button variant="link" onClick={() => groups.refetch()}>Tentar novamente</Button></p>}
 
       {/* Current user as master */}
       <div className="rounded-lg border bg-card">
@@ -254,6 +269,7 @@ export default function Usuarios() {
               <TableHead>Nome</TableHead>
               <TableHead>Email</TableHead>
               <TableHead>Função</TableHead>
+              <TableHead>Grupo</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
@@ -270,6 +286,7 @@ export default function Usuarios() {
                   <Shield className="h-3 w-3 mr-1" /> Master (Proprietário)
                 </Badge>
               </TableCell>
+              <TableCell className="text-muted-foreground">Acesso completo</TableCell>
               <TableCell>
                 <Badge variant="outline" className="bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20">Ativo</Badge>
               </TableCell>
@@ -307,6 +324,12 @@ export default function Usuarios() {
                   )}
                 </TableCell>
                 <TableCell>
+                  {editable ? <Select value={member.group_id ?? ""} onValueChange={value => changeGroup(member, value)} disabled={!!updatingGroup || groups.isLoading || !!groups.error}>
+                    <SelectTrigger className="h-8 w-[180px]" aria-label={`Grupo de ${member.name}`}><SelectValue placeholder="Selecionar grupo" /></SelectTrigger>
+                    <SelectContent>{groups.data?.map(group => <SelectItem value={group.id} key={group.id}>{group.name}</SelectItem>)}</SelectContent>
+                  </Select> : (groups.data?.find(group => group.id === member.group_id)?.name ?? "—")}
+                </TableCell>
+                <TableCell>
                   <Badge variant="outline" className={member.active ? "bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20" : "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20"}>
                     {member.active ? "Ativo" : "Inativo"}
                   </Badge>
@@ -328,7 +351,7 @@ export default function Usuarios() {
 
             {loading && (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                   Carregando...
                 </TableCell>
               </TableRow>

@@ -1,0 +1,1 @@
+CREATE INDEX company_members_owner_group_idx ON public.company_members(owner_id, group_id);

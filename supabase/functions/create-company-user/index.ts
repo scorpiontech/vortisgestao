@@ -11,10 +11,13 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const authHeader = req.headers.get("Authorization")!;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const authHeader = req.headers.get("Authorization");
+    if (!supabaseUrl || !serviceRoleKey || !anonKey || !authHeader) {
+      return new Response(JSON.stringify({ error: "Sessão ou configuração indisponível" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     // Verify the caller
     const callerClient = createClient(supabaseUrl, anonKey, {
@@ -27,7 +30,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { email, password, name, role } = await req.json();
+    const { email, password, name, role, group_id } = await req.json();
 
     if (!email || !password || !name) {
       return new Response(JSON.stringify({ error: "Email, senha e nome são obrigatórios" }), {
@@ -62,6 +65,13 @@ Deno.serve(async (req) => {
       ownerId = callerMember.owner_id;
     }
 
+    if (group_id) {
+      const { data: group, error: groupError } = await adminClient.from("company_user_groups").select("id").eq("id", group_id).eq("owner_id", ownerId).maybeSingle();
+      if (groupError || !group) {
+        return new Response(JSON.stringify({ error: "Grupo inválido para esta empresa" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
+
     // Create auth user
     const { data: newUser, error: createError } = await adminClient.auth.admin.createUser({
       email,
@@ -75,13 +85,15 @@ Deno.serve(async (req) => {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    if (!newUser.user) throw new Error("Não foi possível criar o usuário");
 
     // Add to company_members table
     const { error: memberError } = await adminClient
       .from("company_members")
       .insert({
         owner_id: ownerId,
-        user_id: newUser.user!.id,
+        user_id: newUser.user.id,
+        group_id: group_id || null,
         role: finalRole,
         name,
         email,
@@ -89,13 +101,13 @@ Deno.serve(async (req) => {
 
     if (memberError) {
       // Rollback: delete the created user
-      await adminClient.auth.admin.deleteUser(newUser.user!.id);
+      await adminClient.auth.admin.deleteUser(newUser.user.id);
       return new Response(JSON.stringify({ error: memberError.message }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    return new Response(JSON.stringify({ success: true, user_id: newUser.user!.id }), {
+    return new Response(JSON.stringify({ success: true, user_id: newUser.user.id }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {

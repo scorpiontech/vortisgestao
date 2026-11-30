@@ -394,6 +394,7 @@ export type Database = {
           active: boolean
           created_at: string
           email: string
+          group_id: string | null
           id: string
           name: string
           owner_id: string
@@ -405,6 +406,7 @@ export type Database = {
           active?: boolean
           created_at?: string
           email: string
+          group_id?: string | null
           id?: string
           name: string
           owner_id: string
@@ -416,6 +418,7 @@ export type Database = {
           active?: boolean
           created_at?: string
           email?: string
+          group_id?: string | null
           id?: string
           name?: string
           owner_id?: string
@@ -423,7 +426,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "company_members_group_tenant_fk"
+            columns: ["owner_id", "group_id"]
+            isOneToOne: false
+            referencedRelation: "company_user_groups"
+            referencedColumns: ["owner_id", "id"]
+          },
+        ]
       }
       company_registrations: {
         Row: {
@@ -497,6 +508,33 @@ export type Database = {
           owner_id?: string
           updated_at?: string
           whatsapp_enabled?: boolean
+        }
+        Relationships: []
+      }
+      company_user_groups: {
+        Row: {
+          created_at: string
+          id: string
+          menu_paths: string[]
+          name: string
+          owner_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          menu_paths?: string[]
+          name: string
+          owner_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          menu_paths?: string[]
+          name?: string
+          owner_id?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -2000,12 +2038,17 @@ export type Database = {
     }
     Functions: {
       can_emit_nfce: { Args: { _owner_id: string }; Returns: boolean }
+      can_manage_company_groups: {
+        Args: { _owner_id: string }
+        Returns: boolean
+      }
       cancel_sale: {
         Args: { _reason?: string; _sale_id: string }
         Returns: Json
       }
       check_nfce_quota: { Args: { _owner_id: string }; Returns: Json }
       cleanup_old_barcode_scan_logs: { Args: never; Returns: number }
+      default_company_menu_paths: { Args: { _role: string }; Returns: string[] }
       get_company_owner_info: {
         Args: never
         Returns: {
@@ -2016,6 +2059,7 @@ export type Database = {
       }
       get_effective_user_id: { Args: { _user_id: string }; Returns: string }
       get_member_role: { Args: { _user_id: string }; Returns: string }
+      get_my_menu_access: { Args: never; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
