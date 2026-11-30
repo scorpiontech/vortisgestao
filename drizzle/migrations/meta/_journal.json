@@ -22,6 +22,20 @@
       "when": 1794769617174,
       "tag": "0002_bill_supplier_and_pdv_sale_attribution",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796066774117,
+      "tag": "0003_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796066872060,
+      "tag": "0004_migration",
+      "breakpoints": true
     }
   ]
 }

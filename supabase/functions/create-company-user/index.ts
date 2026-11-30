@@ -35,7 +35,32 @@ Deno.serve(async (req) => {
       });
     }
 
+    const allowedRoles = ["master", "gerente", "vendedor", "caixa"];
+    const finalRole = role || "vendedor";
+    if (!allowedRoles.includes(finalRole)) {
+      return new Response(JSON.stringify({ error: "Função inválida" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
+
+    // Resolve a empresa do chamador: proprietário ou subusuário Master
+    const { data: callerMember } = await adminClient
+      .from("company_members")
+      .select("owner_id, role, active")
+      .eq("user_id", caller.id)
+      .maybeSingle();
+
+    let ownerId = caller.id;
+    if (callerMember) {
+      if (!callerMember.active || callerMember.role !== "master") {
+        return new Response(JSON.stringify({ error: "Apenas o proprietário ou um Master pode criar usuários" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      ownerId = callerMember.owner_id;
+    }
 
     // Create auth user
     const { data: newUser, error: createError } = await adminClient.auth.admin.createUser({
@@ -55,9 +80,9 @@ Deno.serve(async (req) => {
     const { error: memberError } = await adminClient
       .from("company_members")
       .insert({
-        owner_id: caller.id,
+        owner_id: ownerId,
         user_id: newUser.user!.id,
-        role: role || "vendedor",
+        role: finalRole,
         name,
         email,
       });

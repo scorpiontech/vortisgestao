@@ -2006,6 +2006,14 @@ export type Database = {
       }
       check_nfce_quota: { Args: { _owner_id: string }; Returns: Json }
       cleanup_old_barcode_scan_logs: { Args: never; Returns: number }
+      get_company_owner_info: {
+        Args: never
+        Returns: {
+          email: string
+          name: string
+          owner_id: string
+        }[]
+      }
       get_effective_user_id: { Args: { _user_id: string }; Returns: string }
       get_member_role: { Args: { _user_id: string }; Returns: string }
       has_role: {
