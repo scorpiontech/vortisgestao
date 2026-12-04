@@ -9,3 +9,5 @@
 - [x] Seleção de fornecedor nas contas a pagar e receber, com gravação e edição.
 - [x] Relatório de produtos por dia, caixa e atendente, com filtros e exportação.
 - [x] Verificar testes e telas com uma sessão autenticada.
+- [x] Ajustar relatório geral para ciclo completo do caixa, consolidação por produto e atalho no resumo de caixas.
+- [x] Testar caixa de vários dias e verificar consulta autenticada e exportação.

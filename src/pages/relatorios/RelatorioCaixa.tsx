@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Printer } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Package, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -33,7 +34,7 @@ const RelatorioCaixa = () => {
         .filter((c) => inPeriod(c.opened_at, period))
         .map((c) => {
           const day = String(c.opened_at).slice(0, 10);
-          const vendas = data.sales.filter((s) => s.date === day);
+          const vendas = data.sales.filter((s) => s.cash_register_id === c.id);
           const totalVendas = vendas.reduce((s, v) => s + Number(v.total), 0);
           const diferenca =
             c.closing_amount !== null && c.expected_amount !== null
@@ -73,9 +74,9 @@ const RelatorioCaixa = () => {
     columns: [
       { header: "Abertura", value: (r) => formatDateBR(r.opened_at), width: 14 },
       { header: "Operador", value: (r) => r.operador, width: 24 },
-      { header: "Situação", value: (r) => (r.status === "aberto" ? "Aberto" : "Fechado") },
+      { header: "Situação", value: (r) => (r.status === "open" ? "Aberto" : "Fechado") },
       { header: "Valor inicial", value: (r) => Number(r.opening_amount || 0), currency: true },
-      { header: "Vendas do dia", value: (r) => r.totalVendas, currency: true },
+      { header: "Vendas do caixa", value: (r) => r.totalVendas, currency: true },
       { header: "Esperado", value: (r) => Number(r.expected_amount || 0), currency: true },
       { header: "Fechamento", value: (r) => Number(r.closing_amount || 0), currency: true },
       { header: "Diferença", value: (r) => (r.diferenca === null ? "—" : r.diferenca), currency: true },
@@ -117,7 +118,7 @@ const RelatorioCaixa = () => {
   return (
     <ReportPageShell
       title="Resumo de Caixa"
-      description="Abertura, vendas do dia e diferença de fechamento"
+      description="Abertura, vendas do caixa e diferença de fechamento"
       loading={loading}
       actions={
         <ReportActions
@@ -171,12 +172,13 @@ const RelatorioCaixa = () => {
                 <TableHead className="text-right">Vendas</TableHead>
                 <TableHead className="text-right">Fechamento</TableHead>
                 <TableHead className="text-right">Diferença</TableHead>
+                <TableHead>Produtos</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center text-muted-foreground py-6">
+                  <TableCell colSpan={8} className="text-center text-muted-foreground py-6">
                     Nenhum caixa no período
                   </TableCell>
                 </TableRow>
@@ -186,8 +188,8 @@ const RelatorioCaixa = () => {
                     <TableCell>{formatDateBR(r.opened_at)}</TableCell>
                     <TableCell>{r.operador}</TableCell>
                     <TableCell>
-                      <Badge variant={r.status === "aberto" ? "secondary" : "outline"}>
-                        {r.status === "aberto" ? "Aberto" : "Fechado"}
+                      <Badge variant={r.status === "open" ? "secondary" : "outline"}>
+                        {r.status === "open" ? "Aberto" : "Fechado"}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">{fmt(Number(r.opening_amount || 0))}</TableCell>
@@ -200,6 +202,7 @@ const RelatorioCaixa = () => {
                     >
                       {r.diferenca === null ? "—" : fmt(r.diferenca)}
                     </TableCell>
+                    <TableCell><Button asChild variant="outline" size="sm"><Link to={`/relatorios/produtos-pdv?caixa=${encodeURIComponent(r.id)}`}><Package className="mr-1.5 h-4 w-4" />Ver produtos</Link></Button></TableCell>
                   </TableRow>
                 ))
               )}
